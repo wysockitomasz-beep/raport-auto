@@ -17,6 +17,7 @@ SEARCH_URLS = {
     "Autoplac - rózne": "https://autoplac.pl/oferty/samochody-osobowe/audi/a3/cena-do-15-tysiecy/benzynowe?brandModelIds=45_322,247_2803,501_4929,501_4937,501_4938,501_4942,560&fuelTypes=GASOLINE,LPG&mileageTo=200000&transmissionTypes=AUTOMATIC&doors=5,4&vehicleEquipment=80",
     "Autoplac - 2 seria": "https://autoplac.pl/oferty/samochody-osobowe/honda/jazz/cena-do-15-tysiecy/benzynowe?brandModelIds=247_2803,501_4929,501_4937,501_4938,501_4942,560_5333,560_5339&fuelTypes=GASOLINE,LPG&mileageTo=200000&transmissionTypes=AUTOMATIC&doors=5,4&vehicleEquipment=80",
     "AutoScout24 - Europa": "https://www.autoscout24.pl/lst/ft_benzyna/tr_automatyczna/pr_4000?cat=ma9mo1624%2Cma31mo16490%2Cma64mo18427%2Cma64mo2006%2Cma64mo15869%2Cma64mo2010%2Cma70mo18992%2Cma70mo2052%2Cma70mo15663&eq=30%2C5&cy=D%2CA%2CB%2CE%2CF%2CI%2CL%2CNL&damaged_listing=exclude&desc=0&kmto=200000&powertype=kw&sort=standard&ustate=N%2CU&atype=C&search_id=1r3vijjjkzo&source=detailsearch",
+    "Mobile - A3":"https://suchen.mobile.de/fahrzeuge/search.html?cc=1500%3A1600&dam=false&ft=PETROL&isSearchRequest=true&ml=%3A200000&ms=1900%3B9&ms=1900%3B8&od=down&p=%3A3500&ref=srpHead&refId=12e0e160-65bc-d3dd-2e54-5f7c29484520&s=Car&sb=doc&tr=AUTOMATIC_GEAR&vc=Car"
 }
 
 SEEN_FILE = "seen.txt"
