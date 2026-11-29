@@ -16,7 +16,6 @@ SEARCH_URLS = {
     "Autoplac - rózne": "https://autoplac.pl/oferty/samochody-osobowe/audi/a3/cena-do-15-tysiecy/benzynowe?brandModelIds=45_322,247_2803,501_4929,501_4937,501_4938,501_4942,560&fuelTypes=GASOLINE,LPG&mileageTo=200000&transmissionTypes=AUTOMATIC&doors=5,4&vehicleEquipment=80",
     "Autoplac - 2 seria": "https://autoplac.pl/oferty/samochody-osobowe/honda/jazz/cena-do-15-tysiecy/benzynowe?brandModelIds=247_2803,501_4929,501_4937,501_4938,501_4942,560_5333,560_5339&fuelTypes=GASOLINE,LPG&mileageTo=200000&transmissionTypes=AUTOMATIC&doors=5,4&vehicleEquipment=80",
     "AutoScout24 - Europa": "https://www.autoscout24.pl/lst/ft_benzyna/tr_automatyczna/pr_4000?cat=ma9mo1624%2Cma31mo16490%2Cma64mo18427%2Cma64mo2006%2Cma64mo15869%2Cma64mo2010%2Cma70mo18992%2Cma70mo2052%2Cma70mo15663&eq=30%2C5&cy=D%2CA%2CB%2CE%2CF%2CI%2CL%2CNL&damaged_listing=exclude&desc=0&kmto=200000&powertype=kw&sort=standard&ustate=N%2CU&atype=C&search_id=1r3vijjjkzo&source=detailsearch",
-    "Mobile - A3": "https://suchen.mobile.de/fahrzeuge/search.html?cc=1500%3A1600&dam=false&ft=PETROL&isSearchRequest=true&ml=%3A200000&ms=1900%3B9&ms=1900%3B8&od=down&p=%3A3500&ref=srpHead&refId=12e0e160-65bc-d3dd-2e54-5f7c29484520&s=Car&sb=doc&tr=AUTOMATIC_GEAR&vc=Car",
 }
 
 SEEN_FILE = "seen.txt"
@@ -53,43 +52,52 @@ def send_email(subject, html_body):
 
 
 def extract_cards_from_page(page):
-    cards = page.evaluate("""
+    return page.evaluate("""
         () => {
             const results = [];
             const seen = new Set();
-            const anchors = Array.from(document.querySelectorAll('a[href]'));
 
-            for (const a of anchors) {
+            // 1. Najpierw sprawdzamy karty <article> (używane przez Otomoto i AutoScout24)
+            const articles = Array.from(document.querySelectorAll('article'));
+            for (const art of articles) {
+                const a = art.querySelector('a[href]');
+                if (!a) continue;
                 const href = (a.href || '').split('#')[0].trim();
-                if (!href) continue;
+                if (!href || seen.has(href)) continue;
 
-                const lower = href.toLowerCase();
-                const isOffer =
-                    lower.includes('otomoto.pl/oferta/') ||
-                    (lower.includes('autoscout24.') && (lower.includes('/ogloszenie/') || lower.includes('/offers/'))) ||
-                    lower.includes('autoplac.pl/oferta/') ||
-                    (lower.includes('mobile.de/') && lower.includes('details.html'));
-
-                if (!isOffer || seen.has(href)) continue;
-
-                const card = a.closest('article, [data-testid*="listing"], [data-testid*="ad"], li, div');
-                const rawText = (card ? card.innerText : a.innerText || '')
-                    .replace(/\\s+/g, ' ')
-                    .trim();
-
-                if (rawText.length >= 25) {
+                const rawText = (art.innerText || '').replace(/\\s+/g, ' ').trim();
+                if (rawText.length >= 20) {
                     seen.add(href);
-                    results.push({
-                        url: href,
-                        text: rawText.slice(0, 450)
-                    });
+                    results.push({ url: href, text: rawText.slice(0, 450) });
                 }
             }
+
+            // 2. Jeśli portal nie używa <article> (np. Autoplac), szukamy linków do ofert
+            if (results.length === 0) {
+                const anchors = Array.from(document.querySelectorAll('a[href]'));
+                for (const a of anchors) {
+                    const href = (a.href || '').split('#')[0].trim();
+                    const lower = href.toLowerCase();
+                    if (!href || seen.has(href)) continue;
+
+                    const isOffer =
+                        lower.includes('/oferta/') ||
+                        (lower.includes('autoplac.pl/oferty/') && !lower.includes('cena-do-') && !lower.includes('?'));
+
+                    if (!isOffer) continue;
+
+                    const card = a.closest('article, li, div');
+                    const rawText = (card ? card.innerText : a.innerText || '').replace(/\\s+/g, ' ').trim();
+                    if (rawText.length >= 20) {
+                        seen.add(href);
+                        results.push({ url: href, text: rawText.slice(0, 450) });
+                    }
+                }
+            }
+
             return results;
         }
     """)
-    return cards
-
 
 def scrape_listings():
     collected_data = []
@@ -110,14 +118,21 @@ def scrape_listings():
         for source_name, url in SEARCH_URLS.items():
             try:
                 page.goto(url, timeout=45000, wait_until="domcontentloaded")
-                page.wait_for_timeout(4500)
+                page.wait_for_timeout(5000)
+
+                # Obsługa strony pośredniej "Cierpliwości..." na Autoplacu
+                if "cierpliwości" in page.title().lower():
+                    page.wait_for_timeout(7000)
+
                 page.mouse.wheel(0, 2000)
-                page.wait_for_timeout(1500)
+                page.wait_for_timeout(2000)
 
                 title = page.title()
                 cards = extract_cards_from_page(page)
                 links = [c["url"] for c in cards]
                 print(f"{source_name} | Tytuł: '{title[:50]}' | Ofert: {len(cards)}")
+                if cards:
+                    print(f"   Przykładowy link: {cards[0]['url']}")
                 all_found_links.update(links)
 
                 if cards:
