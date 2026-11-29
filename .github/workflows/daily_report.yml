@@ -2,8 +2,9 @@ name: Codzienny Raport Samochodowy
 
 on:
   schedule:
-    - cron: '0 5 * * *' # Uruchamia się codziennie o 7:00 UTC (8:00 rano w Polsce)
-  workflow_dispatch:    # Dodaje przycisk do ręcznego uruchomienia w dowolnej chwili
+    - cron: '0 5 * * *'   # ok. 08:00 czasu polskiego (zimą UTC+1)
+    - cron: '0 17 * * *'  # ok. 18:00 czasu polskiego (zimą UTC+1)
+  workflow_dispatch:
 
 permissions:
   contents: write       # Pozwala skryptowi zapisać plik seen.txt z historią ogłoszeń
