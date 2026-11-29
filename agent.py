@@ -58,24 +58,26 @@ def extract_links_for_source(page, url):
         "els => els.map(e => e.href.split('#')[0]).filter(Boolean)"
     )
 
+    skip_tokens = [
+        "login", "rejestracja", "regulamin", "polityka", "cookie",
+        "pomoc", "kontakt", "fav", "ulubione", "moje-konto", "dodaj-ogloszenie"
+    ]
+
     cleaned = []
     for href in raw_links:
-        if "otomoto.pl/oferta/" in href:
-            cleaned.append(href)
-        elif "autoscout24." in href and "/ogloszenie/" in href:
-            cleaned.append(href)
-        elif "autoplac.pl/oferty/" in href and href != url:
-            # Pomijamy linki do list kategorii, zostawiamy konkretne ogłoszenia
-            if "/cena-do-" not in href and "?" not in href:
-                cleaned.append(href)
+        lower = href.lower()
+        if any(token in lower for token in skip_tokens) or href == url:
+            continue
 
-    # Jeśli na Autoplacu linki ogłoszeń mają parametry lub inną ścieżkę, zbierz linki z kart ofert
-    if "autoplac.pl" in url and not cleaned:
-        for href in raw_links:
-            if "autoplac.pl/oferty/samochody-osobowe/" in href and href != url and "brandModelIds=" not in href:
-                cleaned.append(href)
+        if "otomoto.pl/oferta/" in lower:
+            cleaned.append(href)
+        elif "autoscout24." in lower and ("/ogloszenie/" in lower or "/offers/" in lower or "/details" in lower):
+            cleaned.append(href)
+        elif "autoplac.pl/" in lower and "/oferty/" in lower and "/cena-do-" not in lower:
+            cleaned.append(href)
+        elif "mobile.de/" in lower and ("details.html" in lower or "/fahrzeuge/" in lower and "search.html" not in lower):
+            cleaned.append(href)
 
-    # Deduplikacja z zachowaniem kolejności
     return list(dict.fromkeys(cleaned))
 
 
@@ -84,22 +86,27 @@ def scrape_listings():
     all_found_links = set()
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled"]
+        )
         context = browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36",
-            locale="pl-PL"
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            locale="pl-PL",
+            viewport={"width": 1366, "height": 768},
         )
         page = context.new_page()
 
         for source_name, url in SEARCH_URLS.items():
             try:
                 page.goto(url, timeout=45000, wait_until="domcontentloaded")
-                page.wait_for_timeout(4000)
-                page.mouse.wheel(0, 1800)
+                page.wait_for_timeout(4500)
+                page.mouse.wheel(0, 2000)
                 page.wait_for_timeout(1500)
 
+                title = page.title()
                 links = extract_links_for_source(page, url)
-                print(f"{source_name}: znaleziono {len(links)} linków")
+                print(f"{source_name} | Tytuł: '{title[:60]}' | Linków: {len(links)}")
                 all_found_links.update(links)
 
                 if page.locator("main").count() > 0:
@@ -108,7 +115,7 @@ def scrape_listings():
                     text = page.inner_text("body")
 
                 collected_data.append(
-                    f"=== ŹRÓDŁO: {source_name} ===\nLINKI:\n"
+                    f"=== ŹRÓDŁO: {source_name} ===\nTYTUŁ: {title}\nLINKI:\n"
                     + "\n".join(links[:15])
                     + f"\nTREŚĆ STRONY:\n{text[:7000]}"
                 )
