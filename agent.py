@@ -16,7 +16,7 @@ SEARCH_URLS = {
     "Autoplac - rózne": "https://autoplac.pl/oferty/samochody-osobowe/audi/a3/cena-do-15-tysiecy/benzynowe?brandModelIds=45_322,247_2803,501_4929,501_4937,501_4938,501_4942,560&fuelTypes=GASOLINE,LPG&mileageTo=200000&transmissionTypes=AUTOMATIC&doors=5,4&vehicleEquipment=80",
     "Autoplac - 2 seria": "https://autoplac.pl/oferty/samochody-osobowe/honda/jazz/cena-do-15-tysiecy/benzynowe?brandModelIds=247_2803,501_4929,501_4937,501_4938,501_4942,560_5333,560_5339&fuelTypes=GASOLINE,LPG&mileageTo=200000&transmissionTypes=AUTOMATIC&doors=5,4&vehicleEquipment=80",
     "AutoScout24 - Europa": "https://www.autoscout24.pl/lst/ft_benzyna/tr_automatyczna/pr_4000?cat=ma9mo1624%2Cma31mo16490%2Cma64mo18427%2Cma64mo2006%2Cma64mo15869%2Cma64mo2010%2Cma70mo18992%2Cma70mo2052%2Cma70mo15663&eq=30%2C5&cy=D%2CA%2CB%2CE%2CF%2CI%2CL%2CNL&damaged_listing=exclude&desc=0&kmto=200000&powertype=kw&sort=standard&ustate=N%2CU&atype=C&search_id=1r3vijjjkzo&source=detailsearch",
-    "Mobile - A3":"https://suchen.mobile.de/fahrzeuge/search.html?cc=1500%3A1600&dam=false&ft=PETROL&isSearchRequest=true&ml=%3A200000&ms=1900%3B9&ms=1900%3B8&od=down&p=%3A3500&ref=srpHead&refId=12e0e160-65bc-d3dd-2e54-5f7c29484520&s=Car&sb=doc&tr=AUTOMATIC_GEAR&vc=Car"
+    "Mobile - A3": "https://suchen.mobile.de/fahrzeuge/search.html?cc=1500%3A1600&dam=false&ft=PETROL&isSearchRequest=true&ml=%3A200000&ms=1900%3B9&ms=1900%3B8&od=down&p=%3A3500&ref=srpHead&refId=12e0e160-65bc-d3dd-2e54-5f7c29484520&s=Car&sb=doc&tr=AUTOMATIC_GEAR&vc=Car",
 }
 
 SEEN_FILE = "seen.txt"
@@ -52,33 +52,43 @@ def send_email(subject, html_body):
         server.sendmail(sender, receiver, msg.as_string())
 
 
-def extract_links_for_source(page, url):
-    raw_links = page.eval_on_selector_all(
-        "a[href]",
-        "els => els.map(e => e.href.split('#')[0]).filter(Boolean)"
-    )
+def extract_cards_from_page(page):
+    cards = page.evaluate("""
+        () => {
+            const results = [];
+            const seen = new Set();
+            const anchors = Array.from(document.querySelectorAll('a[href]'));
 
-    skip_tokens = [
-        "login", "rejestracja", "regulamin", "polityka", "cookie",
-        "pomoc", "kontakt", "fav", "ulubione", "moje-konto", "dodaj-ogloszenie"
-    ]
+            for (const a of anchors) {
+                const href = (a.href || '').split('#')[0].trim();
+                if (!href) continue;
 
-    cleaned = []
-    for href in raw_links:
-        lower = href.lower()
-        if any(token in lower for token in skip_tokens) or href == url:
-            continue
+                const lower = href.toLowerCase();
+                const isOffer =
+                    lower.includes('otomoto.pl/oferta/') ||
+                    (lower.includes('autoscout24.') && (lower.includes('/ogloszenie/') || lower.includes('/offers/'))) ||
+                    lower.includes('autoplac.pl/oferta/') ||
+                    (lower.includes('mobile.de/') && lower.includes('details.html'));
 
-        if "otomoto.pl/oferta/" in lower:
-            cleaned.append(href)
-        elif "autoscout24." in lower and ("/ogloszenie/" in lower or "/offers/" in lower or "/details" in lower):
-            cleaned.append(href)
-        elif "autoplac.pl/" in lower and "/oferty/" in lower and "/cena-do-" not in lower:
-            cleaned.append(href)
-        elif "mobile.de/" in lower and ("details.html" in lower or "/fahrzeuge/" in lower and "search.html" not in lower):
-            cleaned.append(href)
+                if (!isOffer || seen.has(href)) continue;
 
-    return list(dict.fromkeys(cleaned))
+                const card = a.closest('article, [data-testid*="listing"], [data-testid*="ad"], li, div');
+                const rawText = (card ? card.innerText : a.innerText || '')
+                    .replace(/\\s+/g, ' ')
+                    .trim();
+
+                if (rawText.length >= 25) {
+                    seen.add(href);
+                    results.push({
+                        url: href,
+                        text: rawText.slice(0, 450)
+                    });
+                }
+            }
+            return results;
+        }
+    """)
+    return cards
 
 
 def scrape_listings():
@@ -105,19 +115,21 @@ def scrape_listings():
                 page.wait_for_timeout(1500)
 
                 title = page.title()
-                links = extract_links_for_source(page, url)
-                print(f"{source_name} | Tytuł: '{title[:60]}' | Linków: {len(links)}")
+                cards = extract_cards_from_page(page)
+                links = [c["url"] for c in cards]
+                print(f"{source_name} | Tytuł: '{title[:50]}' | Ofert: {len(cards)}")
                 all_found_links.update(links)
 
-                if page.locator("main").count() > 0:
-                    text = page.locator("main").first.inner_text()
+                if cards:
+                    formatted_cards = "\n".join(
+                        f"- OPIS: {c['text']} | DOKŁADNY_LINK: {c['url']}"
+                        for c in cards[:15]
+                    )
                 else:
-                    text = page.inner_text("body")
+                    formatted_cards = "Brak bezpośrednich linków do pojedynczych ofert na stronie."
 
                 collected_data.append(
-                    f"=== ŹRÓDŁO: {source_name} ===\nTYTUŁ: {title}\nLINKI:\n"
-                    + "\n".join(links[:15])
-                    + f"\nTREŚĆ STRONY:\n{text[:7000]}"
+                    f"=== ŹRÓDŁO: {source_name} ===\n{formatted_cards}"
                 )
             except Exception as e:
                 print(f"Błąd pobierania {source_name}: {e}")
@@ -148,12 +160,13 @@ def main():
 1. Przeanalizuj zebrane ogłoszenia. Skup się szczególnie na nowych linkach: {list(new_links)[:20]}.
 2. Odrzuć auta uszkodzone, bez klimatyzacji, 3-drzwiowe, diesle oraz inne modele niż wymienione.
 3. Podziel raport dokładnie na dwie sekcje:
-   - <b>🏆 TOP 5 najlepszych ofert ogółem</b> — wybierz maksymalnie 5 najbardziej opłacalnych i najlepiej dopasowanych ogłoszeń ze wszystkich źródeł łącznie. Jeśli w nowych linkach nie ma nic ciekawego, napisz krótko, że brak nowych perełek spełniających wszystkie kryteria, i podaj TOP 5 (lub tyle, ile spełnia kryteria) najciekawszych aktywnych ofert z listy.
-   - <b>🌐 Po maksymalnie 3 najlepsze oferty z każdego serwisu</b> — utwórz podsekcje dla każdego portalu (np. Otomoto, Autoplac, AutoScout24, Mobile.de) i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.
+   - <b>🏆 TOP 5 najlepszych ofert ogółem</b> — wybierz maksymalnie 5 najbardziej opłacalnych i najlepiej dopasowanych ogłoszeń ze wszystkich źródeł łącznie. Jeśli w nowych linkach nie ma nic ciekawego, napisz krótko, że dzisiaj brak nowych perełek spełniających wszystkie kryteria, i podaj TOP 5 (lub tyle, ile spełnia kryteria) najciekawszych aktywnych ofert z listy.
+   - <b>🌐 Po maksymalnie 3 najlepsze oferty z każdego serwisu</b> — utwórz podsekcje dla każdego serwisu (np. Otomoto, Autoplac, AutoScout24, Mobile.de) i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.
 4. Dla każdego wymienionego ogłoszenia wypisz:
    - Model, rocznik, silnik, przebieg i cenę
    - Krótką ocenę techniczną (uwaga: ostrzeż jeśli w Toyocie to zautomatyzowana skrzynia MMT zamiast klasycznego automatu, w Hondzie Jazz sprawdź czy to CVT, a w Audi/Seacie zwróć uwagę na stan skrzyni Tiptronic/DSG)
    - Klikalny link <a href="...">Zobacz ogłoszenie</a>
+5. KRYTYCZNE: W atrybucie href="..." wstawiaj WYŁĄCZNIE wartość z pola DOKŁADNY_LINK przypisanego bezpośrednio do danej oferty. Nigdy nie wstawiaj linków do stron głównych portali (np. otomoto.pl, autoplac.pl, autoscout24.pl, mobile.de) ani linków do wyszukiwań. Jeśli oferta nie ma dokładnego linku do ogłoszenia, pomiń ją.
 
     DANE Z PORTALI:
     {raw_content[:28000]}
