@@ -144,14 +144,16 @@ def main():
 - Nadwozie: 4 lub 5 drzwi, OBOWIĄZKOWO klimatyzacja
 - Dopuszczalne modele: Toyota (Yaris, Auris, Corolla), Seat 1,6MPI (Altea, Ibiza, Toledo), Audi A3 1,6MPI, Honda Jazz.
 
-    ZADANIE:
+    ZASADY FILTROWANIA I STRUKTURY RAPORTU:
 1. Przeanalizuj zebrane ogłoszenia. Skup się szczególnie na nowych linkach: {list(new_links)[:20]}.
 2. Odrzuć auta uszkodzone, bez klimatyzacji, 3-drzwiowe, diesle oraz inne modele niż wymienione.
-3. Dla każdego sensownego ogłoszenia wypisz:
-  - Model, rocznik, silnik, przebieg i cenę
-  - Krótką ocenę techniczną (uwaga: ostrzeż jeśli w Toyocie to zautomatyzowana skrzynia MMT zamiast klasycznego automatu, w Hondzie Jazz sprawdź czy to CVT, a w Audi/Seacie zwróć uwagę na stan skrzyni Tiptronic/DSG)
-  - Klikalny link <a href="...">Zobacz ogłoszenie</a>
-4. Jeśli w nowych linkach nie ma nic ciekawego, napisz krótko, że dzisiaj brak nowych perełek spełniających wszystkie kryteria, i podsumuj 2-3 najciekawsze aktywne oferty z listy.
+3. Podziel raport dokładnie na dwie sekcje:
+   - <b>🏆 TOP 5 najlepszych ofert ogółem</b> — wybierz maksymalnie 5 najbardziej opłacalnych i najlepiej dopasowanych ogłoszeń ze wszystkich źródeł łącznie. Jeśli w nowych linkach nie ma nic ciekawego, napisz krótko, że brak nowych perełek spełniających wszystkie kryteria, i podaj TOP 5 (lub tyle, ile spełnia kryteria) najciekawszych aktywnych ofert z listy.
+   - <b>🌐 Po maksymalnie 3 najlepsze oferty z każdego serwisu</b> — utwórz podsekcje dla każdego portalu (np. Otomoto, Autoplac, AutoScout24, Mobile.de) i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.
+4. Dla każdego wymienionego ogłoszenia wypisz:
+   - Model, rocznik, silnik, przebieg i cenę
+   - Krótką ocenę techniczną (uwaga: ostrzeż jeśli w Toyocie to zautomatyzowana skrzynia MMT zamiast klasycznego automatu, w Hondzie Jazz sprawdź czy to CVT, a w Audi/Seacie zwróć uwagę na stan skrzyni Tiptronic/DSG)
+   - Klikalny link <a href="...">Zobacz ogłoszenie</a>
 
     DANE Z PORTALI:
     {raw_content[:28000]}
