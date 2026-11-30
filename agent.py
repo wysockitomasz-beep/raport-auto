@@ -13,8 +13,6 @@ SEARCH_URLS = {
     "Otomoto - Seat": "https://www.otomoto.pl/osobowe/seat/altea--ibiza--leon--toledo?search%5Bfilter_enum_damaged%5D=0&search%5Bfilter_enum_fuel_type%5D%5B0%5D=petrol&search%5Bfilter_enum_fuel_type%5D%5B1%5D=petrol-lpg&search%5Bfilter_enum_gearbox%5D=automatic&search%5Bfilter_float_engine_capacity%3Afrom%5D=1500&search%5Bfilter_float_engine_capacity%3Ato%5D=1600&search%5Bfilter_float_price%3Ato%5D=15000&search%5Bmake_model_generation%5D%5B0%5D=seat%7Caltea&search%5Bmake_model_generation%5D%5B1%5D=seat%7Cibiza&search%5Bmake_model_generation%5D%5B2%5D=seat%7Cleon&search%5Bmake_model_generation%5D%5B3%5D=seat%7Ctoledo&search%5Border%5D=created_at_first%3Adesc&search%5Badvanced_search_expanded%5D=true",
     "Otomoto - Audi A3": "https://www.otomoto.pl/osobowe/audi/a3-sportback--a4-avant?search%5Bfilter_enum_damaged%5D=0&search%5Bfilter_enum_fuel_type%5D%5B0%5D=petrol&search%5Bfilter_enum_fuel_type%5D%5B1%5D=petrol-lpg&search%5Bfilter_enum_gearbox%5D=automatic&search%5Bfilter_float_engine_capacity%3Afrom%5D=1500&search%5Bfilter_float_engine_capacity%3Ato%5D=1600&search%5Bfilter_float_price%3Ato%5D=15000&search%5Bmake_model_generation%5D%5B0%5D=audi%7Ca3-sportback&search%5Bmake_model_generation%5D%5B1%5D=audi%7Ca4-avant&search%5Border%5D=created_at_first%3Adesc&search%5Badvanced_search_expanded%5D=true",
     "Otomoto - Honda Jazz": "https://www.otomoto.pl/osobowe/dacia--honda/jogger--sandero--sandero-stepway--jazz?search%5Bfilter_enum_damaged%5D=0&search%5Bfilter_enum_fuel_type%5D%5B0%5D=petrol&search%5Bfilter_enum_fuel_type%5D%5B1%5D=petrol-lpg&search%5Bfilter_enum_gearbox%5D=automatic&search%5Bfilter_float_engine_capacity%3Afrom%5D=1500&search%5Bfilter_float_engine_capacity%3Ato%5D=1600&search%5Bfilter_float_price%3Ato%5D=15000&search%5Bmake_model_generation%5D%5B0%5D=dacia%7Cjogger&search%5Bmake_model_generation%5D%5B1%5D=dacia%7Csandero&search%5Bmake_model_generation%5D%5B2%5D=dacia%7Csandero-stepway&search%5Bmake_model_generation%5D%5B3%5D=honda%7Cjazz&search%5Badvanced_search_expanded%5D=true",
-    "Autoplac - rózne": "https://autoplac.pl/oferty/samochody-osobowe/audi/a3/cena-do-15-tysiecy/benzynowe?brandModelIds=45_322,247_2803,501_4929,501_4937,501_4938,501_4942,560&fuelTypes=GASOLINE,LPG&mileageTo=200000&transmissionTypes=AUTOMATIC&doors=5,4&vehicleEquipment=80",
-    "Autoplac - 2 seria": "https://autoplac.pl/oferty/samochody-osobowe/honda/jazz/cena-do-15-tysiecy/benzynowe?brandModelIds=247_2803,501_4929,501_4937,501_4938,501_4942,560_5333,560_5339&fuelTypes=GASOLINE,LPG&mileageTo=200000&transmissionTypes=AUTOMATIC&doors=5,4&vehicleEquipment=80",
     "AutoScout24 - Europa": "https://www.autoscout24.pl/lst/ft_benzyna/tr_automatyczna/pr_4000?cat=ma9mo1624%2Cma31mo16490%2Cma64mo18427%2Cma64mo2006%2Cma64mo15869%2Cma64mo2010%2Cma70mo18992%2Cma70mo2052%2Cma70mo15663&eq=30%2C5&cy=D%2CA%2CB%2CE%2CF%2CI%2CL%2CNL&damaged_listing=exclude&desc=0&kmto=200000&powertype=kw&sort=standard&ustate=N%2CU&atype=C&search_id=1r3vijjjkzo&source=detailsearch",
 }
 
@@ -57,7 +55,6 @@ def extract_cards_from_page(page):
             const results = [];
             const seen = new Set();
 
-            // 1. Karty <article> (używane m.in. przez Otomoto i AutoScout24)
             const articles = Array.from(document.querySelectorAll('article'));
             for (const art of articles) {
                 const a = art.querySelector('a[href]');
@@ -69,29 +66,6 @@ def extract_cards_from_page(page):
                 if (rawText.length >= 20) {
                     seen.add(href);
                     results.push({ url: href, text: rawText.slice(0, 450) });
-                }
-            }
-
-            // 2. Fallback dla list bez <article> (np. Autoplac)
-            if (results.length === 0) {
-                const anchors = Array.from(document.querySelectorAll('a[href]'));
-                for (const a of anchors) {
-                    const href = (a.href || '').split('#')[0].trim();
-                    const lower = href.toLowerCase();
-                    if (!href || seen.has(href)) continue;
-
-                    const isOffer =
-                        lower.includes('/oferta/') ||
-                        (lower.includes('autoplac.pl/oferty/') && !lower.includes('cena-do-') && !lower.includes('?'));
-
-                    if (!isOffer) continue;
-
-                    const card = a.closest('article, li, div');
-                    const rawText = (card ? card.innerText : a.innerText || '').replace(/\\s+/g, ' ').trim();
-                    if (rawText.length >= 20) {
-                        seen.add(href);
-                        results.push({ url: href, text: rawText.slice(0, 450) });
-                    }
                 }
             }
 
@@ -120,16 +94,6 @@ def scrape_listings():
             try:
                 page.goto(url, timeout=45000, wait_until="domcontentloaded")
                 page.wait_for_timeout(5000)
-
-                if "cierpliwości" in page.title().lower():
-                    try:
-                        page.wait_for_function(
-                            "() => !document.title.toLowerCase().includes('cierpliwości')",
-                            timeout=15000
-                        )
-                    except Exception:
-                        pass
-
                 page.mouse.wheel(0, 2000)
                 page.wait_for_timeout(2000)
 
@@ -182,12 +146,12 @@ def main():
 2. Odrzuć auta uszkodzone, 3-drzwiowe, diesle oraz inne modele niż wymienione. Jeśli na karcie z listy nie podano wprost informacji o klimatyzacji lub liczbie drzwi, NIE odrzucaj oferty — uwzględnij ją i zaznacz, że wymaga potwierdzenia klimatyzacji/liczby drzwi w ogłoszeniu.
 3. Podziel raport dokładnie na dwie sekcje:
    - <b>🏆 TOP 5 najlepszych ofert ogółem</b> — wybierz maksymalnie 5 najbardziej opłacalnych i najlepiej dopasowanych ogłoszeń ze wszystkich źródeł łącznie. Jeśli w nowych linkach nie ma nic ciekawego, napisz krótko, że dzisiaj brak nowych perełek spełniających wszystkie kryteria, i podaj TOP 5 (lub tyle, ile spełnia kryteria) najciekawszych aktywnych ofert z listy.
-   - <b>🌐 Po maksymalnie 3 najlepsze oferty z każdego serwisu</b> — utwórz podsekcje dla każdego serwisu (np. Otomoto, Autoplac, AutoScout24) i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.
+   - <b>🌐 Po maksymalnie 3 najlepsze oferty z każdego serwisu</b> — utwórz podsekcje dla każdego serwisu (Otomoto, AutoScout24) i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.
 4. Dla każdego wymienionego ogłoszenia wypisz:
    - Model, rocznik, silnik, przebieg i cenę
    - Krótką ocenę techniczną (uwaga: ostrzeż jeśli w Toyocie to zautomatyzowana skrzynia MMT zamiast klasycznego automatu, w Hondzie Jazz sprawdź czy to CVT, a w Audi/Seacie zwróć uwagę na stan skrzyni Tiptronic/DSG)
    - Klikalny link <a href="...">Zobacz ogłoszenie</a>
-5. KRYTYCZNE: W atrybucie href="..." wstawiaj WYŁĄCZNIE wartość z pola DOKŁADNY_LINK przypisanego bezpośrednio do danej oferty. Nigdy nie wstawiaj linków do stron głównych portali (np. otomoto.pl, autoplac.pl, autoscout24.pl) ani linków do wyszukiwań. Jeśli oferta nie ma dokładnego linku do ogłoszenia, pomiń ją.
+5. KRYTYCZNE: W atrybucie href="..." wstawiaj WYŁĄCZNIE wartość z pola DOKŁADNY_LINK przypisanego bezpośrednio do danej oferty. Nigdy nie wstawiaj linków do stron głównych portali (np. otomoto.pl, autoscout24.pl) ani linków do wyszukiwań. Jeśli oferta nie ma dokładnego linku do ogłoszenia, pomiń ją.
 
     DANE Z PORTALI:
     {raw_content[:28000]}
@@ -203,7 +167,7 @@ def main():
         print(f"Nie udało się pobrać listy modeli: {e}")
 
     candidate_models = []
-    for preferred in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"]:
+    for preferred in ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]:
         if preferred in available_models:
             candidate_models.append(preferred)
     for m in available_models:
@@ -211,7 +175,7 @@ def main():
             candidate_models.append(m)
 
     if not candidate_models:
-        candidate_models = ["gemini-2.5-flash"]
+        candidate_models = ["gemini-3.1-flash-lite"]
 
     print("Kandydaci modeli:", candidate_models[:5])
 
