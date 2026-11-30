@@ -57,7 +57,7 @@ def extract_cards_from_page(page):
             const results = [];
             const seen = new Set();
 
-            // 1. Najpierw sprawdzamy karty <article> (używane przez Otomoto i AutoScout24)
+            // 1. Karty <article> (używane m.in. przez Otomoto i AutoScout24)
             const articles = Array.from(document.querySelectorAll('article'));
             for (const art of articles) {
                 const a = art.querySelector('a[href]');
@@ -72,7 +72,7 @@ def extract_cards_from_page(page):
                 }
             }
 
-            // 2. Jeśli portal nie używa <article> (np. Autoplac), szukamy linków do ofert
+            // 2. Fallback dla list bez <article> (np. Autoplac)
             if (results.length === 0) {
                 const anchors = Array.from(document.querySelectorAll('a[href]'));
                 for (const a of anchors) {
@@ -99,6 +99,7 @@ def extract_cards_from_page(page):
         }
     """)
 
+
 def scrape_listings():
     collected_data = []
     all_found_links = set()
@@ -120,9 +121,14 @@ def scrape_listings():
                 page.goto(url, timeout=45000, wait_until="domcontentloaded")
                 page.wait_for_timeout(5000)
 
-                # Obsługa strony pośredniej "Cierpliwości..." na Autoplacu
                 if "cierpliwości" in page.title().lower():
-                    page.wait_for_timeout(7000)
+                    try:
+                        page.wait_for_function(
+                            "() => !document.title.toLowerCase().includes('cierpliwości')",
+                            timeout=15000
+                        )
+                    except Exception:
+                        pass
 
                 page.mouse.wheel(0, 2000)
                 page.wait_for_timeout(2000)
@@ -173,15 +179,15 @@ def main():
 
     ZASADY FILTROWANIA I STRUKTURY RAPORTU:
 1. Przeanalizuj zebrane ogłoszenia. Skup się szczególnie na nowych linkach: {list(new_links)[:20]}.
-2. Odrzuć auta uszkodzone, bez klimatyzacji, 3-drzwiowe, diesle oraz inne modele niż wymienione.
+2. Odrzuć auta uszkodzone, 3-drzwiowe, diesle oraz inne modele niż wymienione. Jeśli na karcie z listy nie podano wprost informacji o klimatyzacji lub liczbie drzwi, NIE odrzucaj oferty — uwzględnij ją i zaznacz, że wymaga potwierdzenia klimatyzacji/liczby drzwi w ogłoszeniu.
 3. Podziel raport dokładnie na dwie sekcje:
    - <b>🏆 TOP 5 najlepszych ofert ogółem</b> — wybierz maksymalnie 5 najbardziej opłacalnych i najlepiej dopasowanych ogłoszeń ze wszystkich źródeł łącznie. Jeśli w nowych linkach nie ma nic ciekawego, napisz krótko, że dzisiaj brak nowych perełek spełniających wszystkie kryteria, i podaj TOP 5 (lub tyle, ile spełnia kryteria) najciekawszych aktywnych ofert z listy.
-   - <b>🌐 Po maksymalnie 3 najlepsze oferty z każdego serwisu</b> — utwórz podsekcje dla każdego serwisu (np. Otomoto, Autoplac, AutoScout24, Mobile.de) i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.
+   - <b>🌐 Po maksymalnie 3 najlepsze oferty z każdego serwisu</b> — utwórz podsekcje dla każdego serwisu (np. Otomoto, Autoplac, AutoScout24) i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.
 4. Dla każdego wymienionego ogłoszenia wypisz:
    - Model, rocznik, silnik, przebieg i cenę
    - Krótką ocenę techniczną (uwaga: ostrzeż jeśli w Toyocie to zautomatyzowana skrzynia MMT zamiast klasycznego automatu, w Hondzie Jazz sprawdź czy to CVT, a w Audi/Seacie zwróć uwagę na stan skrzyni Tiptronic/DSG)
    - Klikalny link <a href="...">Zobacz ogłoszenie</a>
-5. KRYTYCZNE: W atrybucie href="..." wstawiaj WYŁĄCZNIE wartość z pola DOKŁADNY_LINK przypisanego bezpośrednio do danej oferty. Nigdy nie wstawiaj linków do stron głównych portali (np. otomoto.pl, autoplac.pl, autoscout24.pl, mobile.de) ani linków do wyszukiwań. Jeśli oferta nie ma dokładnego linku do ogłoszenia, pomiń ją.
+5. KRYTYCZNE: W atrybucie href="..." wstawiaj WYŁĄCZNIE wartość z pola DOKŁADNY_LINK przypisanego bezpośrednio do danej oferty. Nigdy nie wstawiaj linków do stron głównych portali (np. otomoto.pl, autoplac.pl, autoscout24.pl) ani linków do wyszukiwań. Jeśli oferta nie ma dokładnego linku do ogłoszenia, pomiń ją.
 
     DANE Z PORTALI:
     {raw_content[:28000]}
@@ -197,7 +203,7 @@ def main():
         print(f"Nie udało się pobrać listy modeli: {e}")
 
     candidate_models = []
-    for preferred in ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.0-flash"]:
+    for preferred in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"]:
         if preferred in available_models:
             candidate_models.append(preferred)
     for m in available_models:
@@ -205,7 +211,7 @@ def main():
             candidate_models.append(m)
 
     if not candidate_models:
-        candidate_models = ["gemini-3.8-flash"]
+        candidate_models = ["gemini-2.5-flash"]
 
     print("Kandydaci modeli:", candidate_models[:5])
 
@@ -225,7 +231,15 @@ def main():
             except errors.ServerError as e:
                 print(f"Błąd serwera (503) dla {model_name}: {e}")
                 if attempt == 0:
-                    time.sleep(10)
+                    time.sleep(5)
+                else:
+                    break
+            except Exception as e:
+                print(f"Błąd połączenia/modelu dla {model_name}: {e}")
+                if attempt == 0:
+                    time.sleep(5)
+                else:
+                    break
         if response is not None:
             break
 
