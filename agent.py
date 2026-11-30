@@ -144,9 +144,10 @@ def main():
     ZASADY FILTROWANIA I STRUKTURY RAPORTU:
 1. Przeanalizuj zebrane ogłoszenia. Skup się szczególnie na nowych linkach: {list(new_links)[:20]}.
 2. Odrzuć auta uszkodzone, 3-drzwiowe, diesle oraz inne modele niż wymienione. Jeśli na karcie z listy nie podano wprost informacji o klimatyzacji lub liczbie drzwi, NIE odrzucaj oferty — uwzględnij ją i zaznacz, że wymaga potwierdzenia klimatyzacji/liczby drzwi w ogłoszeniu.
-3. Podziel raport dokładnie na dwie sekcje:
+3. Podziel raport dokładnie na TRZY sekcje:
    - <b>🏆 TOP 5 najlepszych ofert ogółem</b> — wybierz maksymalnie 5 najbardziej opłacalnych i najlepiej dopasowanych ogłoszeń ze wszystkich źródeł łącznie. Jeśli w nowych linkach nie ma nic ciekawego, napisz krótko, że dzisiaj brak nowych perełek spełniających wszystkie kryteria, i podaj TOP 5 (lub tyle, ile spełnia kryteria) najciekawszych aktywnych ofert z listy.
    - <b>🌐 Po maksymalnie 3 najlepsze oferty z każdego serwisu</b> — utwórz podsekcje dla każdego serwisu (Otomoto, AutoScout24) i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.
+   - <b>:-) Maksymalnie 5 najlepszych oferty z każdego serwisu - dolnośląskie i lubuskie</b> — utwórz podsekcje dla województw dolnośląskiegiego i lubuskiego z serwisu Otomoto i wypisz w każdej po maksymalnie 3 najlepsze oferty z danego serwisu. Jeśli dany serwis nie ma żadnej pasującej oferty lub nie udało się pobrać z niego danych, napisz krótko: „Brak pasujących ofert w tym serwisie”.   
 4. Dla każdego wymienionego ogłoszenia wypisz:
    - Model, rocznik, silnik, przebieg i cenę
    - Krótką ocenę techniczną (uwaga: ostrzeż jeśli w Toyocie to zautomatyzowana skrzynia MMT zamiast klasycznego automatu, w Hondzie Jazz sprawdź czy to CVT, a w Audi/Seacie zwróć uwagę na stan skrzyni Tiptronic/DSG)
