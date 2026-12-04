@@ -44,20 +44,35 @@ def save_seen_urls(urls: set[str]) -> None:
 
 
 def send_email(subject: str, html_body: str) -> None:
-    sender = os.environ["EMAIL_SENDER"]
-    password = os.environ["EMAIL_PASSWORD"]
-    receiver = os.environ["EMAIL_RECEIVER"]
+    sender = os.environ["EMAIL_SENDER"].strip()
+    password = os.environ["EMAIL_PASSWORD"].replace(" ", "").strip()
+    receiver = os.environ["EMAIL_RECEIVER"].strip()
+
+    if not sender or not password or not receiver:
+        raise ValueError("Brakuje jednej ze zmiennych: EMAIL_SENDER, EMAIL_PASSWORD lub EMAIL_RECEIVER.")
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
     msg["From"] = f"Agent Samochodowy AI <{sender}>"
     msg["To"] = receiver
-
     msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-        server.login(sender, password)
-        server.sendmail(sender, receiver, msg.as_string())
+    last_error = None
+    for attempt in range(3):
+        try:
+            with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(sender, password)
+                server.sendmail(sender, [receiver], msg.as_string())
+                return
+        except Exception as e:
+            last_error = e
+            print(f"Próba wysyłki SMTP (587) {attempt + 1}/3 nieudana: {e}")
+            time.sleep(3)
+
+    raise RuntimeError(f"Nie udało się wysłać e-maila przez SMTP: {last_error}")
 
 
 def extract_cards_from_page(page):
