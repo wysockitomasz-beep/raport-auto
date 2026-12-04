@@ -20,11 +20,13 @@ SEARCH_URLS = {
 }
 
 SEEN_FILE = "seen.txt"
-CANDIDATE_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-]
 
+CANDIDATE_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+]
 
 def get_seen_urls() -> set[str]:
     if not os.path.exists(SEEN_FILE):
@@ -64,15 +66,22 @@ def extract_cards_from_page(page):
             const results = [];
             const seen = new Set();
 
-            const articles = Array.from(document.querySelectorAll('article'));
-            for (const art of articles) {
-                const a = art.querySelector('a[href]');
-                if (!a) continue;
-                const href = (a.href || '').split('#')[0].trim();
+            const containers = Array.from(
+                document.querySelectorAll('article, [data-testid*="listing"], [data-cy*="listing"], li')
+            );
+
+            for (const el of containers) {
+                const links = Array.from(el.querySelectorAll('a[href]'));
+                const offerLink = links.find(a =>
+                    /(\\/oferta\\/|\\/ogloszenie\\/|autoscout24\\.(pl|com|de)\\/oferta)/i.test(a.href || '')
+                );
+                if (!offerLink) continue;
+
+                const href = offerLink.href.split('#')[0].split('?')[0].trim();
                 if (!href || seen.has(href)) continue;
 
-                const rawText = (art.innerText || '').replace(/\\s+/g, ' ').trim();
-                if (rawText.length >= 20) {
+                const rawText = (el.innerText || '').replace(/\\s+/g, ' ').trim();
+                if (rawText.length >= 25) {
                     seen.add(href);
                     results.push({ url: href, text: rawText.slice(0, 450) });
                 }
