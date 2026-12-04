@@ -2,8 +2,8 @@ name: Codzienny Raport Samochodowy
 
 on:
   schedule:
-    - cron: '0 5 * * *'   # ok. 08:00 czasu polskiego (zimą UTC+1)
-    - cron: '0 17 * * *'  # ok. 18:00 czasu polskiego (zimą UTC+1)
+    - cron: '0 5 * * *'   # 06:00 czasu zimowego (UTC+1)
+    - cron: '0 17 * * *'  # 18:00 czasu zimowego (UTC+1)
   workflow_dispatch:
 
 permissions:
@@ -23,8 +23,9 @@ jobs:
 
       - name: Instalacja bibliotek
         run: |
+          pip install --upgrade pip
           pip install google-genai playwright
-          playwright install chromium
+          playwright install --with-deps chromium
 
       - name: Uruchomienie agenta i wysyłka maila
         env:
